@@ -470,6 +470,11 @@ fn bsd_inner(cpu: &mut Cpu, n: u64, mut args: [u64; 8]) {
         // host threads we schedule ourselves, and the host kernel rejects some arm64-era
         // priority combinations with EINVAL (libdispatch then aborts), so just accept it.
         478 if args[0] == 0x100 => set_ok(cpu, 0, 0),
+        // objc_bp_assist_cfg_np: libobjc's breakpoint-assist config, companion to
+        // task_restartable_ranges_register. The Intel host kernel rejects the arm64
+        // address/flags with EIO; libobjc then aborts. Restartable ranges only matter
+        // for real arm64 threads, which we already run in the interpreter/JIT.
+        535 => set_ok(cpu, 0, 0),
         92 if matches!(args[1], 59 | 61 | 97 | 98 | 103) => {
             // Code-signing fcntls (F_ADDSIGS, F_ADDFILESIGS[_RETURN/_INFO], F_CHECK_LV):
             // the Intel host kernel cannot validate arm64 signatures, so accept them.
@@ -681,7 +686,7 @@ fn mach_trap(cpu: &mut Cpu, n: u64) {
             }
         }
     }
-    if n == 47 && crate::iokit::intercept(args[0], args[1]) {
+    if (n == 47 || n == 31) && crate::iokit::intercept(args[0], args[1]) {
         if trace {
             eprintln!("[mach] msg2 answered by iokit shim");
         }
@@ -689,8 +694,8 @@ fn mach_trap(cpu: &mut Cpu, n: u64) {
         return;
     }
     // mach_msg2: remember the request id/size before the reply overwrites the header.
-    let req_id = if n == 47 && args[0] != 0 { unsafe { *((args[0] + 20) as *const u32) } } else { 0 };
-    if trace && n == 47 && args[0] != 0 {
+    let req_id = if (n == 47 || n == 31) && args[0] != 0 { unsafe { *((args[0] + 20) as *const u32) } } else { 0 };
+    if trace && (n == 47 || n == 31) && args[0] != 0 {
         unsafe {
             let h = args[0] as *const u32;
             let size = (*h.add(1)).min(512) as usize;
@@ -711,7 +716,7 @@ fn mach_trap(cpu: &mut Cpu, n: u64) {
         }
     }
     let r = hostsys::mach(n, &args);
-    if n == 47 && args[0] != 0 {
+    if (n == 47 || n == 31) && args[0] != 0 {
         let reply_id = unsafe { *((args[0] + 20) as *const u32) };
         let retcode = unsafe { *((args[0] + 32) as *const u32) };
         if trace {

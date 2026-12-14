@@ -474,7 +474,9 @@ fn bsd_inner(cpu: &mut Cpu, n: u64, mut args: [u64; 8]) {
         // task_restartable_ranges_register. The Intel host kernel rejects the arm64
         // address/flags with EIO; libobjc then aborts. Restartable ranges only matter
         // for real arm64 threads, which we already run in the interpreter/JIT.
-        535 => set_ok(cpu, 0, 0),
+        // NOTE: do NOT accept #535 (objc_bp_assist_cfg_np). Pretending bp-assist
+        // works makes libobjc/WebKit execute BRK instructions, which Maclator
+        // treats as fatal. The syscall may return EIO; tested guests work.
         92 if matches!(args[1], 59 | 61 | 97 | 98 | 103) => {
             // Code-signing fcntls (F_ADDSIGS, F_ADDFILESIGS[_RETURN/_INFO], F_CHECK_LV):
             // the Intel host kernel cannot validate arm64 signatures, so accept them.

@@ -243,7 +243,11 @@ fn system(cpu: &mut Cpu, insn: u32) -> R {
             SR_CNTPCT | SR_CNTVCT | SR_CNTPCTSS | SR_CNTVCTSS => counter_ticks(),
             SR_DCZID => 4,
             SR_CTR => 0x8444_c004, // DminLine=4, IminLine=4, like Apple cores
-            SR_DAIF | SR_DIT | SR_SSBS | SR_TCO => 0,
+            // libcorecrypto (macOS 12 dyld cache) asserts that DIT reads back as
+            // 0x1000000 after `msr dit, #1`; returning 0 makes it call abort().
+            // We have no real DIT state, so report it as always enabled.
+            SR_DIT => 0x0100_0000,
+            SR_DAIF | SR_SSBS | SR_TCO => 0,
             SR_MIDR => 0x611f_0000,
             _ => return Err(unimpl(insn)),
         };

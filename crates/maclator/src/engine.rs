@@ -197,6 +197,15 @@ pub fn handle_exit(cpu: &mut Cpu, e: Exit) -> bool {
             true
         }
         Exit::Brk(imm) => {
+            // WebKit/JSC encode RELEASE_ASSERT as `b.cond -> brk #1` filler.
+            // Under arm64e emulation a few of these fire spuriously; when
+            // opted in, neutralise the assertion branch and resume there.
+            if imm == 1 {
+                if let Some(resume) = crate::brk_recover::try_recover(cpu.pc) {
+                    cpu.pc = resume;
+                    return true;
+                }
+            }
             crash(cpu, &format!("guest executed BRK #{imm:#x} (trap)"));
             false
         }

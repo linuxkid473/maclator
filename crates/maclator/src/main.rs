@@ -1,6 +1,7 @@
 //! Maclator: run arm64 macOS programs on x86-64 Macs.
 
 mod aot;
+mod brk_recover;
 mod bundle;
 mod cache;
 mod commpage;

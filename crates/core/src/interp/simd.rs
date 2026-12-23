@@ -1177,10 +1177,8 @@ fn two_misc(cpu: &mut Cpu, insn: u32, scalar: bool) -> R {
             match size {
                 0 => r = !a,
                 1 => {
-                    for i in 0..elems.max(8) {
-                        if i >= (if q { 16 } else { 8 }) {
-                            break;
-                        }
+                    // RBIT always operates on bytes. The size field selects RBIT over NOT.
+                    for i in 0..if q { 16 } else { 8 } {
                         put(&mut r, 8, i, (get(a, 8, i) as u8).reverse_bits() as u64);
                     }
                 }
@@ -2415,6 +2413,19 @@ fn crypto_sha2(cpu: &mut Cpu, insn: u32) -> R {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn rbit_reverses_each_byte_across_the_whole_vector() {
+        let mut cpu = Cpu::new();
+        cpu.v[0] = [0x0102_0408_1020_4080, 0x1122_3344_5566_7788];
+        cpu.v[1] = [u64::MAX; 2];
+
+        simd_fp(&mut cpu, 0x2e60_5801).unwrap(); // RBIT V1.8B, V0.8B
+        assert_eq!(cpu.v[1], [0x8040_2010_0804_0201, 0]);
+
+        simd_fp(&mut cpu, 0x6e60_5800).unwrap(); // RBIT V0.16B, V0.16B
+        assert_eq!(cpu.v[0], [0x8040_2010_0804_0201, 0x8844_cc22_aa66_ee11]);
+    }
+
     #[test]
     fn scalar_fma_fpcr_modes_preserve_aliases_and_clear_upper_lanes() {
         for ptype in 0..2 {
